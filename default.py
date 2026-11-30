@@ -121,15 +121,27 @@ class CamPreviewDialog(xbmcgui.WindowDialog):
         self.ffmpeg_log = None
         self.update_thread = None
 
+        # Control coordinates are relative to this WindowDialog, so use its
+        # dimensions rather than assuming they match the global screen size.
         screen_width = xbmcgui.getScreenWidth()
         screen_height = xbmcgui.getScreenHeight()
-        padding = SETTINGS['padding']
-        available_width = max(1, screen_width - 2 * padding)
-        available_height = max(1, screen_height - 2 * padding)
+        window_width = self.getWidth() or screen_width
+        window_height = self.getHeight() or screen_height
+        padding_x = min(SETTINGS['padding'], max(0, (window_width - 1) // 2))
+        padding_y = min(SETTINGS['padding'], max(0, (window_height - 1) // 2))
+        available_width = max(1, window_width - 2 * padding_x)
+        available_height = max(1, window_height - 2 * padding_y)
         width = min(SETTINGS['width'], available_width)
         height = min(SETTINGS['height'], available_height)
-        x = padding + (available_width - width) // 2
-        y = padding + (available_height - height) // 2
+        x = padding_x + (available_width - width) // 2
+        y = padding_y + (available_height - height) // 2
+        log(
+            'Preview layout: dialog={}x{}, screen={}x{}, control=({}, {}) {}x{}'.format(
+                window_width, window_height, screen_width, screen_height,
+                x, y, width, height
+            ),
+            DEBUG
+        )
         self.control = xbmcgui.ControlImage(
             x, y, width, height, __loading__,
             aspectRatio=SETTINGS['aspectRatio']
