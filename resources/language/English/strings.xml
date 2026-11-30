@@ -1,37 +1,32 @@
 <?xml version="1.0" encoding="utf-8" standalone="yes"?>
 <strings>
-  <string id="32000">Frigate Server</string>
-  <string id="32001">Frigate URL:</string>
-  <string id="32002">Username:</string>
-  <string id="32003">Password:</string>
-
+  <string id="32000">RTSP Stream Settings</string>
+  <string id="32001">RTSP Host or IP address:</string>
+  <string id="32002">RTSP Port:</string>
+  <string id="32003">RTSP Username:</string>
+  <string id="32004">RTSP Password:</string>
+  <string id="32005">Camera stream mapping (camera=stream, comma separated):</string>
   <string id="32010">MQTT Configuration</string>
   <string id="32011">MQTT Host:</string>
   <string id="32012">MQTT Port:</string>
   <string id="32013">MQTT Username:</string>
   <string id="32014">MQTT Password:</string>
   <string id="32015">MQTT Topic Prefix:</string>
-
   <string id="32020">Detection Settings</string>
   <string id="32021">Trigger Objects (comma separated):</string>
   <string id="32022">Minimum Confidence (%):</string>
   <string id="32023">Trigger on New Events Only:</string>
   <string id="32024">Trigger Cameras (comma separated, blank for all):</string>
-
   <string id="33000">Display Settings</string>
-
   <string id="33001">Camera Window Width:</string>
   <string id="33002">Camera Window Height:</string>
-  <string id="33003">Snapshot Refresh Interval (in milliseconds):</string>
-
+  <string id="33003">RTSP preview frame interval (milliseconds):</string>
   <string id="33004">Auto-close camera overlay:</string>
   <string id="33005">Display Duration (in seconds):</string>
-
   <string id="33006">Alignment:</string>
   <string id="33007">Window Padding (in Pixels):</string>
   <string id="33008">Animate camera on open/close:</string>
   <string id="33009">Camera Aspect Ratio:</string>
-
   <string id="34000">Vertical: right, from top to bottom</string>
   <string id="34001">Vertical: left, from top to bottom</string>
   <string id="34002">Horizontal: top, from left to right</string>
@@ -44,16 +39,13 @@
   <string id="34009">Horizontal: bottom, from right to left</string>
   <string id="34010">Square: right bottom</string>
   <string id="34011">Square: left bottom</string>
-
   <string id="34020">Stretch</string>
   <string id="34021">Scale up (crops)</string>
   <string id="34022">Scale down (black bars)</string>
-
   <string id="35000">Screensaver Settings</string>
   <string id="35001">Number of Cameras:</string>
   <string id="35002">Camera Cycle Interval (seconds):</string>
   <string id="35003">Screensaver Cameras (comma separated, blank for all):</string>
-
   <string id="35010">1 Camera</string>
   <string id="35011">2 Cameras</string>
   <string id="35012">3 Cameras</string>

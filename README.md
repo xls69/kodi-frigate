@@ -1,340 +1,271 @@
-# Kodi Frigate NVR Integration
+# Kodi Frigate MQTT + RTSP Integration
 
-A Kodi addon that integrates with [Frigate NVR](https://frigate.video/) to automatically display camera feeds when objects are detected. This addon connects to your Frigate instance via MQTT to receive real-time detection events and displays the relevant camera as an overlay on your Kodi screen.
+Kodi add-on for Frigate NVR. It receives detection events over MQTT and displays the matching camera from a locally configured go2rtc RTSP restream. This version does not use the Frigate HTTP API.
 
-![Screensaver showing multiple cameras](img/kodifrigatescreensaver.png)
+![Frigate screensaver showing multiple cameras](img/kodifrigatescreensaver.png)
 
-![Camera overlay during movie playback](img/kodifrigatemovieoverlay.png)
+![Camera overlay during Kodi playback](img/kodifrigatemovieoverlay.png)
 
 ## Features
 
-- **Automatic Camera Discovery**: Queries Frigate API to discover all configured cameras
-- **Real-time Event Detection**: Listens to Frigate MQTT events for instant notifications
-- **Configurable Object Filters**: Choose which objects trigger the display (person, car, dog, etc.)
-- **Confidence Threshold**: Set minimum confidence level for detections
-- **Camera-Specific Filtering**: Optionally filter which cameras trigger notifications
-- **Background Service**: Runs continuously in the background, ready to display cameras on detection
-- **Customizable Display**: Configure window size, duration, animation, and aspect ratio
-- **Live Camera Screensaver**: Display 1-4 camera feeds in a grid as your screensaver
-  - Single camera mode: Direct RTSP/MJPEG playback (no transcoding)
-  - Multi-camera mode: Real-time grid view using ffmpeg
-  - Automatic camera cycling through all available cameras
-  - Configurable cycle interval
-  - User activity detection for instant screensaver dismissal
-- **RTSP Stream Support**: High-quality RTSP streams with automatic localhost rewriting
-- **Multi-language Support**: English and German translations included
+- MQTT subscription to the Frigate events topic
+- Configurable object, confidence, event-type, and camera filters
+- Local mapping from Frigate camera names to go2rtc stream names
+- Authenticated RTSP URL construction, including escaped credentials
+- Animated camera preview over current Kodi playback
+- Video add-on for browsing and playing configured cameras
+- Frigate camera screensaver with direct single-camera playback or a 2–4 camera FFmpeg grid
+- English and German settings labels
+- Automatic MQTT reconnection
 
 ## Requirements
 
 - Kodi 19 (Matrix) or later
-- Frigate NVR instance (accessible via HTTP)
-- MQTT broker (usually bundled with Frigate or Home Assistant)
-- Kodi addon: `script.module.requests` (automatically installed as dependency)
-- **For multi-camera screensaver**: ffmpeg installed on the system (for grid view of 2-4 cameras)
+- Frigate publishing events to an MQTT broker reachable from Kodi
+- go2rtc RTSP restream reachable from Kodi (normally port 8554)
+- FFmpeg command-line executable for detection previews and multi-camera screensaver mode
+  - On CoreELEC, install **FFmpeg Tools** from the CoreELEC repository. The add-on checks the program add-on and its standard installation path automatically.
+
+The add-on does not need the Frigate HTTP API or web UI ports 5000 or 8971.
 
 ## Installation
 
-### From GitHub Release (Recommended)
+### Build a release ZIP from source
 
-1. Download the latest release ZIP file from [GitHub Releases](https://github.com/hardwarebob/kodi-frigate/releases/latest)
-   - Direct link to v4.0.0: [service.kodi.frigate-4.0.0.zip](https://github.com/hardwarebob/kodi-frigate/releases/tag/v4.0.0)
-2. In Kodi, go to **Settings → Add-ons → Install from zip file**
-3. Navigate to the downloaded ZIP and select it
-4. Wait for the installation confirmation
+The repository includes **build-release.sh** to package the add-on.
 
-### From Source
+1. Clone the repository and enter the checkout:
 
-1. Clone this repository:
-   ```bash
-   git clone https://github.com/hardwarebob/kodi-frigate.git
+   ~~~sh
+   git clone https://github.com/xls69/kodi-frigate.git
    cd kodi-frigate
-   ```
+   ~~~
 
-2. Build the release ZIP:
-   ```bash
+2. Run the build script:
+
+   ~~~sh
    ./build-release.sh
-   ```
-   Or manually create a ZIP file:
-   ```bash
-   zip -r service.kodi.frigate.zip . -x "*.git*" "*.DS_Store" "img/*" "build-release.sh"
-   ```
+   ~~~
 
-3. Install the ZIP file in Kodi as described above
+3. The script reads the add-on version from **addon.xml**, stages the add-on in a temporary **build/kodi-frigate/** directory, and creates a ZIP named **service.kodi.frigate-VERSION.zip** one directory above the repository checkout. The temporary build directory is removed when packaging finishes.
+
+   The build script requires **rsync** and **zip**.
+
+4. In Kodi, select **Settings → Add-ons → Install from zip file**, browse to the generated ZIP, and install it.
+
+### Build and install manually
+
+For a quick local package without the release script, run this from the repository root:
+
+~~~sh
+zip -r ../service.kodi.frigate-manual.zip . \
+  -x '.git/*' 'build/*' '*.pyc' '__pycache__/*' '.DS_Store' '*.zip' 'build-release.sh'
+~~~
+
+Then install the generated ZIP in Kodi using **Settings → Add-ons → Install from zip file**.
 
 ## Configuration
 
-After installation, configure the addon in **Settings → Add-ons → My add-ons → Services → Frigate NVR Integration → Configure**
+Open **Settings → Add-ons → My add-ons → Services → Frigate NVR Integration → Configure**.
 
-### Frigate Server Settings
+### RTSP stream settings
 
-![Frigate server settings](img/kodifrigatesettingsfrigate.png)
+![RTSP stream settings](img/kodifrigatesettingsfrigate.png)
 
-- **Frigate URL**: The URL of your Frigate instance (e.g., `http://192.168.1.100:5000`)
-- **Username**: Optional username if Frigate authentication is enabled
-- **Password**: Optional password if Frigate authentication is enabled
+- **RTSP Host or IP address**: Hostname or IP address where go2rtc listens.
+- **RTSP Port**: go2rtc RTSP port, normally 8554.
+- **RTSP Username / Password**: Optional go2rtc credentials.
+- **Camera stream mapping**: Comma-separated Frigate camera names and go2rtc stream names.
 
-### MQTT Configuration
+Example:
+
+~~~text
+dahua=dahua_1
+front_door,garage=garage_main
+~~~
+
+The name on the left must match the camera name in the Frigate MQTT event. The name on the right must match the stream name exposed by go2rtc. When both names are identical, the shorter form is accepted.
+
+The add-on constructs authenticated RTSP URLs and URL-escapes credentials and stream names.
+
+### MQTT settings
 
 ![MQTT settings](img/kodifrigatesettingsmqtt.png)
 
-- **MQTT Host**: The hostname or IP address of your MQTT broker (e.g., `192.168.1.100`)
-- **MQTT Port**: The MQTT broker port (default: `1883`)
-- **MQTT Username**: Optional username for MQTT authentication
-- **MQTT Password**: Optional password for MQTT authentication
-- **MQTT Topic Prefix**: The Frigate MQTT topic prefix (default: `frigate`)
+- **MQTT Host**: Hostname or IP address of the broker.
+- **MQTT Port**: MQTT broker port, normally 1883.
+- **MQTT Username / Password**: Optional broker credentials.
+- **MQTT Topic Prefix**: Topic prefix used by Frigate, normally **frigate**. The add-on subscribes to **PREFIX/events**.
 
-### Detection Settings
+### Detection settings
 
 ![Detection settings](img/kodifrigatesettingsdetection.png)
 
-- **Trigger Objects**: Comma-separated list of object types that trigger camera display (e.g., `person,car,dog,cat`)
-- **Minimum Confidence**: Minimum confidence percentage (0-100) for detections to trigger display (default: `70`)
-- **Trigger on New Events Only**: If enabled, only "new" detection events trigger display (recommended)
-- **Trigger Cameras**: Optional comma-separated list of camera names to monitor (leave empty for all cameras)
+- **Trigger Objects**: Comma-separated labels such as **person,car,dog,cat**.
+- **Minimum Confidence**: Threshold from 0 to 100; default is 70.
+- **Trigger on New Events Only**: When enabled, ignores update and end events.
+- **Trigger Cameras**: Optional comma-separated list of Frigate camera names; blank means all cameras.
 
-### Display Behavior
+The MQTT camera filter is independent of the RTSP mapping. A detected camera must have a matching local RTSP mapping to display video.
+
+### Display settings
 
 ![Display settings](img/kodifrigatesettingsdisplay.png)
 
-- **Window Width**: Width of the camera overlay in pixels (default: `640`)
-- **Window Height**: Height of the camera overlay in pixels (default: `480`)
-- **Refresh Interval**: How often to update the camera snapshot in milliseconds (default: `500`)
-- **Enable auto-close**: Automatically close the camera display after a duration
-- **Duration**: How long to display the camera in seconds (default: `15`)
-- **Padding**: Padding around the camera window in pixels (default: `20`)
-- **Animate on open/close**: Enable slide animation when displaying/hiding camera
-- **Aspect Ratio**: How to handle aspect ratio (Stretch, Scale up, Scale down - default: Scale down)
+- **Camera Window Width / Height**: Preview dimensions in pixels (defaults: 640 × 480).
+- **RTSP Preview Frame Interval**: Time between generated preview frames in milliseconds; lower values increase frame rate and CPU/network use.
+- **Auto-close Camera Overlay / Display Duration**: Whether the preview closes automatically and how long it remains visible.
+- **Window Padding**: Minimum inset from the edges of the display area.
+- **Animate Camera on Open/Close**: Enables the slide animation.
+- **Camera Aspect Ratio**: Stretch, scale up (crop), or scale down (preserve the full image with possible black bars).
 
-### Screensaver Settings
+The preview is centered within Kodi's dialog area. For a 1920 × 1080 display, the width and height can be set to 1920 and 1080 for a full-screen preview; the available area and padding constrain the final control size.
+
+### Screensaver settings
 
 ![Screensaver settings](img/kodifrigatesettingsscreensaver.png)
 
-- **Number of Cameras**: Display 1, 2, 3, or 4 cameras simultaneously
-  - 1 camera: Single fullscreen view (direct playback, no ffmpeg required)
-  - 2 cameras: Side-by-side (2x1 grid)
-  - 3 cameras: Three across (3x1 grid)
-  - 4 cameras: Quad view (2x2 grid)
-- **Camera Cycle Interval**: How often to switch to the next set of cameras in seconds (default: `10`)
-- **Screensaver Cameras**: Optional comma-separated list of cameras to show in screensaver (leave empty for all cameras)
+Select **Frigate NVR Integration** as Kodi's screensaver in **Settings → Interface → Screensaver**, then configure:
 
-## How It Works
+- **Number of Cameras**: Display 1, 2, 3, or 4 cameras at once.
+  - 1 camera: Direct full-screen Kodi RTSP playback; no FFmpeg grid is used.
+  - 2 cameras: Side-by-side grid.
+  - 3 cameras: Three-camera horizontal grid.
+  - 4 cameras: 2 × 2 grid.
+- **Camera Cycle Interval**: How often to move to the next camera or group of cameras (default: 10 seconds).
+- **Screensaver Cameras**: Optional comma-separated camera list; blank means all configured cameras.
 
-### Event-Triggered Camera Display
+The screensaver uses the same local RTSP mappings as the detection overlay. User activity dismisses it.
 
-1. **Service Startup**: When Kodi starts, the Frigate service starts in the background
-2. **Camera Discovery**: The service queries the Frigate API to discover all configured cameras
-3. **MQTT Connection**: The service connects to the MQTT broker and subscribes to `frigate/events`
-4. **Event Processing**: When an object is detected by Frigate:
-   - The service receives the MQTT event
-   - Checks if the camera matches your filter (if configured)
-   - Checks if the object type matches your configured filters
-   - Checks if confidence meets the minimum threshold
-   - Triggers the camera display if all conditions are met
-5. **Camera Display**: The camera overlay appears showing live snapshots from Frigate
-6. **Auto-close**: After the configured duration, the overlay automatically closes
+## How it works
 
-### Video Plugin
+### Detection overlay
 
-![Camera list in video add-ons](img/kodifrigatecameralist.png)
+1. The background service connects to the MQTT broker and subscribes to **frigate/events** (or the configured topic prefix).
+2. When Frigate publishes a detection event, the add-on applies the event-type, camera, object, and confidence filters.
+3. The Frigate camera name is looked up in the local camera-to-go2rtc mapping.
+4. Kodi launches the preview script. FFmpeg reads the go2rtc RTSP stream and writes JPEG frames to a temporary directory.
+5. Kodi refreshes the image control with those frames, leaving the current movie or TV playback running behind the overlay.
+6. The preview closes when its configured duration expires. A new detection for the same camera extends the active overlay.
 
-The addon also provides a video plugin that allows you to browse and view your Frigate cameras directly from Kodi's video add-ons section. This gives you on-demand access to all your camera feeds.
+### Video add-on
+
+![Camera list in Kodi video add-ons](img/kodifrigatecameralist.png)
+
+The video add-on lists the cameras in the local RTSP mapping. Select a camera for direct RTSP playback, or use the context menu to open the camera preview overlay without replacing current playback.
 
 ### Screensaver
 
-1. **Activation**: When Kodi's screensaver activates, the Frigate screensaver starts
-2. **Camera Selection**: Displays 1-4 cameras based on your configuration
-3. **Stream Playback**:
-   - **Single camera**: Plays RTSP or MJPEG stream directly for best performance
-   - **Multiple cameras**: Uses ffmpeg to combine streams into a real-time grid layout
-4. **Camera Cycling**: Automatically rotates through all available cameras at the configured interval
-5. **User Activity Detection**: Monitors for user input and instantly dismisses when activity is detected
-6. **Stream Quality**: Automatically prefers RTSP streams over MJPEG for better quality
+Kodi starts the Frigate screensaver when its configured idle screensaver activates. One-camera mode plays the RTSP stream directly. Multi-camera modes use FFmpeg to compose a 1920 × 1080 grid and play it through a named pipe. When there are more configured cameras than the selected display count, the screensaver advances through them at the configured interval.
 
-## Frigate Event Flow
+## MQTT behavior and network ports
 
-```
-Frigate Camera → Object Detection → MQTT Event → Kodi Service → Camera Display
-```
+- MQTT: The add-on connects to the configured broker (normally port 1883) and subscribes to **PREFIX/events**. If the initial connection fails, the service retries every 30 seconds. An established Paho client automatically reconnects after an unexpected disconnect.
+- RTSP: Kodi reads the configured go2rtc restream (normally port 8554).
+- Frigate HTTP API: Not used. Ports 5000 and 8971 are not required.
 
 ## Troubleshooting
 
-### Service Not Starting
+### MQTT does not connect
 
-Check the Kodi log file for errors:
-- Linux: `~/.kodi/temp/kodi.log`
-- Windows: `%APPDATA%\Kodi\kodi.log`
-- Look for lines containing `[Frigate]`
+- Verify the broker host, port, username, and password.
+- Check that the topic prefix matches Frigate's configuration.
+- Check Kodi's log for **[Frigate]** messages, including connection and retry messages.
 
-### Cannot Connect to Frigate
+### A detection arrives but no preview opens
 
-- Verify the Frigate URL is correct and accessible from Kodi
-- Test by opening the Frigate URL in a web browser from the same device
-- Check if authentication is required and credentials are correct
+- Confirm the event's camera name matches the left side of a camera mapping exactly.
+- Confirm that the event label is included in **Trigger Objects** and its score meets **Minimum Confidence**.
+- Verify the RTSP stream is reachable from the Kodi device.
+- Confirm FFmpeg is installed and executable. On CoreELEC, install **FFmpeg Tools**.
+- Check the preview's **ffmpeg.log** in the add-on profile directory.
 
-### Cannot Connect to MQTT
+### A camera appears in the video add-on but does not play
 
-- Verify the MQTT host and port are correct
-- Check if MQTT authentication is required
-- Ensure the MQTT broker is running (check Frigate configuration)
-- Verify the topic prefix matches your Frigate configuration (usually `frigate`)
+- Confirm the go2rtc stream name on the right side of the mapping exists.
+- Verify the RTSP host, port, and optional credentials.
+- Test the RTSP URL from the Kodi device.
 
-### No Camera Display on Detection
+### Screensaver problems
 
-- Check the Kodi log for `[Frigate]` messages
-- Verify your trigger objects match what Frigate is detecting
-- Lower the minimum confidence threshold temporarily to test
-- Ensure "Trigger on New Events Only" setting matches your preference
+- For one-camera mode, verify the RTSP stream is reachable and can be played directly by Kodi.
+- For multi-camera mode, verify FFmpeg is installed and check **special://temp/frigate-screensaver-ffmpeg.log**.
+- Check Kodi's log for **[Frigate Screensaver]** messages.
+- Try one-camera mode first to separate RTSP playback problems from FFmpeg grid problems.
 
-### Camera Shows Black Screen
+## Manual testing
 
-- Check that the camera is enabled in Frigate
-- Verify the Frigate snapshot URL is working: `http://<frigate_url>/api/<camera_name>/latest.jpg`
-- Check Frigate authentication settings
+You can trigger the preview from Kodi without waiting for a detection:
 
-### Screensaver Issues
+~~~text
+RunScript(service.kodi.frigate,camera=dahua)
+~~~
 
-#### Screensaver Shows Black Screen
-- For single camera: Check that the camera RTSP or MJPEG stream is accessible
-- For multiple cameras: Ensure ffmpeg is installed on your system
-- Check Kodi log for `[Frigate Screensaver]` messages
-- Verify stream URLs by checking `/home/user/.kodi/temp/frigate-screensaver-ffmpeg.log` (multi-camera mode only)
+To override the preview duration (milliseconds):
 
-#### Screensaver Won't Dismiss
-- This should be automatically handled by user activity detection
-- If issue persists, check Kodi log for errors
-- Try reducing the number of cameras or using single camera mode
+~~~text
+RunScript(service.kodi.frigate,camera=dahua,duration=30000)
+~~~
 
-#### Multi-Camera Grid Not Working
-- Verify ffmpeg is installed: `which ffmpeg` or `ffmpeg -version`
-- Check ffmpeg log file in Kodi temp directory: `~/.kodi/temp/frigate-screensaver-ffmpeg.log`
-- Ensure all camera streams are accessible from Kodi
-- Try single camera mode first to verify streams work
+Replace **dahua** with the Frigate camera name on the left side of the local camera mapping.
 
-#### Poor Video Quality in Screensaver
-- RTSP streams are preferred over MJPEG for better quality
-- Verify cameras have RTSP streams configured in Frigate
-- Check your Frigate camera configuration for stream settings
+## MQTT event structure
 
-## Manual Testing
+Frigate publishes events to **PREFIX/events**. The add-on uses the event type and the **after** object's camera, label, and score fields. A simplified example:
 
-You can manually trigger camera display without waiting for a detection:
-
-```bash
-# From within Kodi, use the RunScript built-in function:
-RunScript(service.kodi.frigate,camera=front_door)
-
-# With custom duration (in milliseconds):
-RunScript(service.kodi.frigate,camera=front_door,duration=30000)
-
-# Using a keyboard shortcut or button mapping in keymap.xml:
-<keymap>
-  <global>
-    <keyboard>
-      <f1>RunScript(service.kodi.frigate,camera=front_door)</f1>
-    </keyboard>
-  </global>
-</keymap>
-```
-
-Replace `front_door` with the name of your camera as configured in Frigate.
-
-**Note**: Unfortunately, Kodi's JSON-RPC API doesn't provide a direct way to execute scripts remotely. The recommended approach is to:
-1. Use MQTT to trigger a detection event that matches your filters
-2. Set up a keymap binding within Kodi
-3. Or trigger it programmatically from within Kodi using `xbmc.executebuiltin()`
-
-## MQTT Event Structure
-
-Frigate publishes detection events to the `frigate/events` topic with the following structure:
-
-```json
+~~~json
 {
   "type": "new",
   "before": {},
   "after": {
-    "camera": "front_door",
+    "camera": "dahua",
     "label": "person",
-    "score": 0.85,
-    "box": [100, 200, 300, 400],
-    "region": [0, 100, 640, 540],
-    "current_zones": [],
-    "entered_zones": [],
-    "stationary": false
+    "score": 0.85
   }
 }
-```
+~~~
 
-The addon filters events based on:
-- `type`: "new", "update", or "end" (configurable)
-- `after.label`: Object type (must be in your trigger objects list)
-- `after.score`: Confidence (must meet minimum threshold)
+## Development and project layout
 
-## Advanced Configuration
+The key files are:
 
-### Multiple MQTT Brokers
-
-If you have multiple Frigate instances, you can only connect to one MQTT broker at a time with this addon. Consider using MQTT bridging to consolidate events.
-
-### Custom Object Types
-
-Frigate supports many object types. Common ones include:
-- person
-- car, truck, bus, motorcycle, bicycle
-- dog, cat, bird, horse
-- And many more (see Frigate documentation)
-
-Add any object types you want to the "Trigger Objects" setting as a comma-separated list.
-
-## Development
-
-### File Structure
-
-```
-service.kodi.frigate/
-├── addon.xml              # Addon metadata and dependencies
-├── service.py             # Background service (MQTT listener)
-├── default.py             # Camera overlay display script
-├── screensaver.py         # Screensaver implementation
-├── plugin.py              # Video plugin for camera browsing
-├── frigate_client.py      # Frigate API client
-├── mqtt_listener.py       # MQTT event handler
+~~~text
+kodi-frigate/
+├── addon.xml
+├── build-release.sh
+├── default.py              # RTSP preview overlay
+├── ffmpeg_utils.py         # FFmpeg executable discovery
+├── mqtt_listener.py        # MQTT event parsing and filters
+├── plugin.py               # Kodi video add-on
+├── screensaver.py          # RTSP screensaver
+├── service.py              # Background MQTT service
+├── stream_config.py        # Local camera-to-RTSP URL mapping
 ├── resources/
-│   ├── settings.xml       # Addon settings schema
+│   ├── settings.xml
 │   ├── language/
 │   │   ├── English/
-│   │   │   └── strings.xml
 │   │   └── German/
-│   │       └── strings.xml
-│   └── skins/
-│       └── default/
-│           └── 1080i/
-│               └── screensaver-frigate.xml
+│   └── skins/default/1080i/
+│       └── screensaver-frigate.xml
+├── img/
 ├── icon.png
 ├── loading.gif
 └── README.md
-```
+~~~
 
-### API Endpoints Used
-
-- **GET /api/config**: Retrieve Frigate configuration and camera list
-- **GET /api/<camera_name>/latest.jpg**: Get latest snapshot from camera
-
-### MQTT Topics
-
-- **Subscribe**: `<prefix>/events` - All detection events
+The release version is defined in **addon.xml**. Update it before creating a new release ZIP with **build-release.sh**.
 
 ## Credits
 
-This addon is a complete rewrite of the original [Security Cam Overlay](https://github.com/RyanMelenaNoesis/XbmcSecurityCamOverlayAddOn) addon by Ryan Melena and Paulemann, adapted for Frigate NVR integration.
-
-
-## License
-
-This project maintains the same license as the original Security Cam Overlay addon.
+This add-on is based on the original [Security Cam Overlay](https://github.com/RyanMelenaNoesis/XbmcSecurityCamOverlayAddOn) project by Ryan Melena and Paulemann, adapted for Frigate MQTT and go2rtc RTSP integration.
 
 ## Links
 
-- [Frigate NVR Documentation](https://docs.frigate.video/)
-- [Frigate MQTT Integration](https://docs.frigate.video/integrations/mqtt/)
-- [Frigate API Documentation](https://docs.frigate.video/integrations/api/)
-- [Kodi Add-on Development](https://kodi.wiki/view/Add-on_development)
+- [Frigate NVR documentation](https://docs.frigate.video/)
+- [Frigate MQTT integration](https://docs.frigate.video/integrations/mqtt/)
+- [go2rtc project](https://github.com/AlexxIT/go2rtc)
+- [Kodi add-on development](https://kodi.wiki/view/Add-on_development)
+
+## License
+
+This project maintains the same license as the original Security Cam Overlay add-on.
