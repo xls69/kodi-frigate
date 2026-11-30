@@ -8,7 +8,7 @@
     <setting label="32005" type="text" id="camera_streams" default="dahua=dahua_1" />
   </category>
   <category label="32010">
-    <setting label="32011" type="text" id="mqtt_host" default="localhost" />
+    <setting label="32011" type="text" id="mqtt_host" default="192.168.100.3" />
     <setting label="32012" type="number" id="mqtt_port" default="1883" option="int" />
     <setting label="32013" type="text" id="mqtt_username" default="" />
     <setting label="32014" type="text" id="mqtt_password" option="hidden" default="" />
