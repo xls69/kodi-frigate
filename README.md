@@ -17,7 +17,7 @@ Kodi add-on for Frigate NVR. It receives detection events from MQTT and opens th
 - Kodi 19 (Matrix) or later
 - Frigate MQTT broker reachable from Kodi
 - go2rtc RTSP restream reachable from Kodi, normally on port 8554
-- FFmpeg command-line executable in PATH for the event preview and multi-camera screensaver
+- FFmpeg command-line executable for the event preview and multi-camera screensaver. On CoreELEC, install **FFmpeg Tools** from the CoreELEC repository; the add-on detects its standard installation path automatically.
 
 No Frigate HTTP API access is required.
 
@@ -107,7 +107,7 @@ For a Frigate camera named dahua whose go2rtc stream is named dahua_1:
 
 - Confirm that the event's after.camera name matches the left side of a camera mapping exactly.
 - Test the matching RTSP URL from the Kodi device.
-- Verify that FFmpeg is installed and can be run from PATH.
+- Verify that FFmpeg Tools is installed on CoreELEC, or that FFmpeg is executable in PATH.
 - Check Kodi's log and the preview ffmpeg.log under the add-on profile directory.
 
 ### A camera appears in the plugin but does not play
@@ -118,7 +118,7 @@ For a Frigate camera named dahua whose go2rtc stream is named dahua_1:
 
 ### Multi-camera screensaver does not start
 
-- Verify that FFmpeg is installed.
+- Verify that FFmpeg Tools is installed on CoreELEC, or that FFmpeg is executable in PATH.
 - Check special://temp/frigate-screensaver-ffmpeg.log.
 - Try single-camera screensaver mode first.
 

@@ -45,6 +45,7 @@ if not xbmcvfs.exists(__profile__):
 
 sys.path.insert(0, __addon_path__)
 from stream_config import get_camera_streams
+from ffmpeg_utils import find_ffmpeg
 
 
 def _setting_int(name, default):
@@ -139,7 +140,10 @@ class CamPreviewDialog(xbmcgui.WindowDialog):
             ])
 
     def _start_ffmpeg(self):
-        executable = which(ffmpeg_exec) or ffmpeg_exec
+        executable = find_ffmpeg()
+        if not executable:
+            raise RuntimeError('FFmpeg Tools executable not found. Install FFmpeg Tools from the CoreELEC repository.')
+        log('Using FFmpeg executable: {}'.format(executable), DEBUG)
         fps = max(1, min(20, int(round(1000.0 / SETTINGS['interval']))))
         command = [
             executable, '-hide_banner', '-nostdin', '-loglevel', 'error',
@@ -207,7 +211,7 @@ class CamPreviewDialog(xbmcgui.WindowDialog):
             log('Could not start FFmpeg RTSP preview: {}'.format(error), xbmc.LOGERROR)
             xbmcgui.Dialog().notification(
                 'Frigate',
-                'Unable to start RTSP preview. Check that FFmpeg is installed.',
+                'Unable to start preview. Install FFmpeg Tools and restart Kodi.',
                 xbmcgui.NOTIFICATION_ERROR, 5000
             )
             self.isRunning = False

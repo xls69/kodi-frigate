@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <addon id="service.kodi.frigate"
        name="Frigate NVR Integration"
-       version="4.1.1"
+       version="4.1.2"
        provider-name="Matthew Parslow, Paulemann">
   <requires>
     <import addon="xbmc.python" version="3.0.0" />

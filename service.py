@@ -39,7 +39,7 @@ class FrigateService:
 
         xbmc.log('[Frigate] Service initialized', xbmc.LOGINFO)
 
-    def load_settings(self):
+    def load_settings(self, log_settings=False):
         settings = {
             'rtsp_host': self.addon.getSetting('rtsp_host'),
             'rtsp_port': self.addon.getSetting('rtsp_port') or '8554',
@@ -56,14 +56,18 @@ class FrigateService:
             'trigger_on_new_only': self.addon.getSetting('trigger_on_new_only') == 'true',
             'trigger_cameras': self.addon.getSetting('trigger_cameras') or '',
         }
+        if log_settings:
+            self._log_settings(settings)
+        return settings
+
+    def _log_settings(self, settings):
         xbmc.log(
-            '[Frigate] Settings loaded: RTSP host={0}:{1}, MQTT host={2}:{3}'.format(
+            '[Frigate] Settings: RTSP host={0}:{1}, MQTT host={2}:{3}'.format(
                 settings['rtsp_host'], settings['rtsp_port'],
                 settings['mqtt_host'], settings['mqtt_port']
             ),
             xbmc.LOGINFO
         )
-        return settings
 
     def initialize_mqtt_listener(self, settings):
         """Create a listener; retain it only after its initial connection succeeds."""
@@ -148,7 +152,7 @@ class FrigateService:
 
     def start(self):
         xbmc.log('[Frigate] Starting Frigate MQTT + RTSP service', xbmc.LOGINFO)
-        settings = self.load_settings()
+        settings = self.load_settings(log_settings=True)
 
         self.camera_streams = get_camera_streams(self.addon)
         xbmc.log(
@@ -232,6 +236,7 @@ class FrigateService:
                         trigger_cameras
                     )
 
+                self._log_settings(current_settings)
                 self.last_settings = current_settings
 
             # If the first connection failed, or a settings change caused a

@@ -1,3 +1,7 @@
+v4.1.2
+- Detect the CoreELEC FFmpeg Tools add-on executable automatically
+- Stop repeating the settings summary every 10 seconds; log settings at startup and after changes
+
 v4.1.1
 - Retry MQTT connection after initial failures
 - Set the default MQTT host to the Frigate/go2rtc host (192.168.100.3)

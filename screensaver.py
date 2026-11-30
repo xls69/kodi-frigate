@@ -24,6 +24,7 @@ if isinstance(addon_path, bytes):
 sys.path.insert(0, addon_path)
 
 from stream_config import get_camera_streams
+from ffmpeg_utils import find_ffmpeg
 
 
 class FrigateScreensaver(xbmcgui.WindowXML):
@@ -139,7 +140,11 @@ class FrigateScreensaver(xbmcgui.WindowXML):
             return
         os.mkfifo(self.pipe_path, 0o600)
 
-        command = ['ffmpeg', '-hide_banner', '-nostdin', '-y', '-threads', '5']
+        ffmpeg_executable = find_ffmpeg()
+        if not ffmpeg_executable:
+            xbmc.log('[Frigate Screensaver] FFmpeg Tools executable not found; install FFmpeg Tools from the CoreELEC repository', xbmc.LOGERROR)
+            return
+        command = [ffmpeg_executable, '-hide_banner', '-nostdin', '-y', '-threads', '5']
         for camera_name, stream_url in cameras_to_display:
             command.extend(['-rtsp_transport', 'tcp', '-i', stream_url])
 
