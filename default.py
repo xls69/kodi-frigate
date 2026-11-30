@@ -123,10 +123,13 @@ class CamPreviewDialog(xbmcgui.WindowDialog):
 
         screen_width = xbmcgui.getScreenWidth()
         screen_height = xbmcgui.getScreenHeight()
-        width = min(SETTINGS['width'], screen_width)
-        height = min(SETTINGS['height'], screen_height)
-        x = max(0, screen_width - width - SETTINGS['padding'])
-        y = SETTINGS['padding']
+        padding = SETTINGS['padding']
+        available_width = max(1, screen_width - 2 * padding)
+        available_height = max(1, screen_height - 2 * padding)
+        width = min(SETTINGS['width'], available_width)
+        height = min(SETTINGS['height'], available_height)
+        x = padding + (available_width - width) // 2
+        y = padding + (available_height - height) // 2
         self.control = xbmcgui.ControlImage(
             x, y, width, height, __loading__,
             aspectRatio=SETTINGS['aspectRatio']

@@ -71,7 +71,7 @@ When a matching MQTT event arrives, the service starts the configured camera pre
 - Window Width / Height: overlay dimensions
 - RTSP preview frame interval: frame generation interval in milliseconds; lower values mean a higher frame rate and more CPU/network use
 - Auto-close / Duration: automatically close the overlay after the selected number of seconds
-- Padding / Animate / Aspect Ratio: existing overlay layout options
+- The preview is centered within the display area; Padding keeps it inset from screen edges. Animate and Aspect Ratio retain their existing behavior.
 
 The event overlay is an RTSP-fed preview rather than a native Kodi video control. FFmpeg must be available as a command-line executable.
 
