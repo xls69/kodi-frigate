@@ -1,61 +1,52 @@
 # -*- coding: utf-8 -*-
-"""
-Build RTSP URLs from Kodi addon settings.
-
-Camera mapping syntax:
-    frigate_camera_name=go2rtc_stream_name,another_camera=another_stream
-"""
+"""Build authenticated go2rtc RTSP URLs from Kodi add-on settings."""
 
 from urllib.parse import quote
 
 
 def get_camera_streams(addon):
-    """Return {Frigate camera name: authenticated go2rtc RTSP URL}."""
+    """Return {Frigate camera name: RTSP URL} from the local mapping setting."""
     host = (addon.getSetting('rtsp_host') or '').strip()
     if not host:
         return {}
 
+    if host.startswith('[') and host.endswith(']'):
+        host = host[1:-1]
+    if ':' in host:
+        host = '[{}]'.format(host)
+
     port_text = (addon.getSetting('rtsp_port') or '8554').strip()
     try:
         port = int(port_text)
-        if port < 1 or port > 65535:
+        if not 1 <= port <= 65535:
             raise ValueError('port out of range')
     except (TypeError, ValueError):
         port = 8554
 
     username = (addon.getSetting('rtsp_username') or '').strip()
     password = addon.getSetting('rtsp_password') or ''
-
-    # Bracket IPv6 literals when constructing the authority.
-    if ':' in host and not (host.startswith('[') and host.endswith(']')):
-        host = '[{}]'.format(host)
-
     auth = ''
     if username or password:
-        auth = '{}:{}@'.format(quote(username, safe=''), quote(password, safe=''))
+        auth = quote(username, safe='')
+        if password:
+            auth += ':' + quote(password, safe='')
+        auth += '@'
 
     raw_mapping = (addon.getSetting('camera_streams') or '').strip()
     streams = {}
-
     for entry in raw_mapping.split(','):
         entry = entry.strip()
         if not entry:
             continue
-
         if '=' in entry:
             camera_name, stream_name = entry.split('=', 1)
         else:
-            # Allow shorthand "camera" when the go2rtc stream has the same name.
             camera_name = stream_name = entry
 
         camera_name = camera_name.strip()
         stream_name = stream_name.strip().lstrip('/')
-
-        if not camera_name or not stream_name:
-            continue
-
-        streams[camera_name] = 'rtsp://{}{}:{}/{}'.format(
-            auth, host, port, quote(stream_name, safe='/')
-        )
-
+        if camera_name and stream_name:
+            streams[camera_name] = 'rtsp://{}{}:{}/{}'.format(
+                auth, host, port, quote(stream_name, safe='/')
+            )
     return streams
