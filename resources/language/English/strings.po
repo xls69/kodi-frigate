@@ -1,35 +1,33 @@
 # Kodi Media Center language file
-# Addon Name: Frigate NVR Integration
-# Addon id: service.kodi.frigate
-# Addon Provider: Matthew Parslow, Paulemann
 msgid ""
 msgstr ""
 "Project-Id-Version: Kodi-Addons\n"
-"Report-Msgid-Bugs-To: alanwww1@kodi.org\n"
-"POT-Creation-Date: YEAR-MO-DA HO:MI+ZONE\n"
-"PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
-"Last-Translator: Paulemann\n"
-"Language-Team: English\n"
-"MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
 "Language: en\n"
-"Plural-Forms: nplurals=2; plural=(n != 1)\n"
 
 msgctxt "#32000"
-msgid "Frigate Server"
+msgid "RTSP Stream Settings"
 msgstr ""
 
 msgctxt "#32001"
-msgid "Frigate URL:"
+msgid "RTSP Host or IP address:"
 msgstr ""
 
 msgctxt "#32002"
-msgid "Username:"
+msgid "RTSP Port:"
 msgstr ""
 
 msgctxt "#32003"
-msgid "Password:"
+msgid "RTSP Username:"
+msgstr ""
+
+msgctxt "#32004"
+msgid "RTSP Password:"
+msgstr ""
+
+msgctxt "#32005"
+msgid "Camera stream mapping (camera=stream, comma separated):"
 msgstr ""
 
 msgctxt "#32010"
@@ -89,7 +87,7 @@ msgid "Camera Window Height:"
 msgstr ""
 
 msgctxt "#33003"
-msgid "Snapshot Refresh Interval (in milliseconds):"
+msgid "RTSP preview frame interval (milliseconds):"
 msgstr ""
 
 msgctxt "#33004"
@@ -98,10 +96,6 @@ msgstr ""
 
 msgctxt "#33005"
 msgid "Display Duration (in seconds):"
-msgstr ""
-
-msgctxt "#33006"
-msgid "Alignment:"
 msgstr ""
 
 msgctxt "#33007"
@@ -114,54 +108,6 @@ msgstr ""
 
 msgctxt "#33009"
 msgid "Camera Aspect Ratio:"
-msgstr ""
-
-msgctxt "#34000"
-msgid "Vertical: right, from top to bottom"
-msgstr ""
-
-msgctxt "#34001"
-msgid "Vertical: left, from top to bottom"
-msgstr ""
-
-msgctxt "#34002"
-msgid "Horizontal: top, from left to right"
-msgstr ""
-
-msgctxt "#34003"
-msgid "Horizontal: bottom, from left to right"
-msgstr ""
-
-msgctxt "#34004"
-msgid "Square: right top"
-msgstr ""
-
-msgctxt "#34005"
-msgid "Square: left top"
-msgstr ""
-
-msgctxt "#34006"
-msgid "Vertical: right, from bottom to top"
-msgstr ""
-
-msgctxt "#34007"
-msgid "Vertical: left, from bottom to top"
-msgstr ""
-
-msgctxt "#34008"
-msgid "Horizontal: top, from right to left"
-msgstr ""
-
-msgctxt "#34009"
-msgid "Horizontal: bottom, from right to left"
-msgstr ""
-
-msgctxt "#34010"
-msgid "Square: right bottom"
-msgstr ""
-
-msgctxt "#34011"
-msgid "Square: left bottom"
 msgstr ""
 
 msgctxt "#34020"
