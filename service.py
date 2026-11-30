@@ -9,6 +9,7 @@ import sys
 import os
 import xbmc
 import xbmcaddon
+import xbmcgui
 import xbmcvfs
 
 # Add addon directory to path to import our modules
@@ -18,7 +19,7 @@ if isinstance(addon_path, bytes):
     addon_path = addon_path.decode('utf-8')
 sys.path.insert(0, addon_path)
 
-from frigate_client import FrigateClient
+from stream_config import get_camera_streams
 from mqtt_listener import FrigateMQTTListener
 
 
@@ -28,9 +29,8 @@ class FrigateService:
     def __init__(self):
         self.addon = xbmcaddon.Addon()
         self.monitor = xbmc.Monitor()
-        self.frigate_client = None
         self.mqtt_listener = None
-        self.cameras = {}
+        self.camera_streams = {}
         self.running = False
 
         xbmc.log('[Frigate] Service initialized', xbmc.LOGINFO)
@@ -38,9 +38,11 @@ class FrigateService:
     def load_settings(self):
         """Load settings from Kodi addon settings"""
         settings = {
-            'frigate_url': self.addon.getSetting('frigate_url'),
-            'frigate_username': self.addon.getSetting('frigate_username'),
-            'frigate_password': self.addon.getSetting('frigate_password'),
+            'rtsp_host': self.addon.getSetting('rtsp_host'),
+            'rtsp_port': self.addon.getSetting('rtsp_port') or '8554',
+            'rtsp_username': self.addon.getSetting('rtsp_username'),
+            'rtsp_password': self.addon.getSetting('rtsp_password'),
+            'camera_streams': self.addon.getSetting('camera_streams'),
             'mqtt_host': self.addon.getSetting('mqtt_host'),
             'mqtt_port': int(self.addon.getSetting('mqtt_port') or '1883'),
             'mqtt_username': self.addon.getSetting('mqtt_username'),
@@ -52,28 +54,10 @@ class FrigateService:
             'trigger_cameras': self.addon.getSetting('trigger_cameras') or '',
         }
 
-        xbmc.log('[Frigate] Settings loaded: frigate_url={0}, mqtt_host={1}:{2}'.format(
-            settings['frigate_url'], settings['mqtt_host'], settings['mqtt_port']), xbmc.LOGINFO)
+        xbmc.log('[Frigate] Settings loaded: RTSP host={0}:{1}, MQTT host={2}:{3}'.format(
+            settings['rtsp_host'], settings['rtsp_port'], settings['mqtt_host'], settings['mqtt_port']), xbmc.LOGINFO)
 
         return settings
-
-    def initialize_frigate_client(self, settings):
-        """Initialize Frigate API client"""
-        frigate_url = settings['frigate_url']
-        frigate_username = settings['frigate_username'] if settings['frigate_username'] else None
-        frigate_password = settings['frigate_password'] if settings['frigate_password'] else None
-
-        self.frigate_client = FrigateClient(frigate_url, frigate_username, frigate_password)
-
-        # Discover cameras
-        xbmc.log('[Frigate] Discovering cameras from Frigate...', xbmc.LOGINFO)
-        self.cameras = self.frigate_client.get_cameras()
-
-        if self.cameras:
-            xbmc.log('[Frigate] Found {0} cameras: {1}'.format(
-                len(self.cameras), ', '.join(self.cameras.keys())), xbmc.LOGINFO)
-        else:
-            xbmc.log('[Frigate] WARNING: No cameras found or failed to connect to Frigate', xbmc.LOGWARNING)
 
     def initialize_mqtt_listener(self, settings):
         """Initialize MQTT listener"""
@@ -120,20 +104,12 @@ class FrigateService:
         xbmc.log('[Frigate] Detection event: camera={0}, object={1}'.format(
             camera_name, object_type), xbmc.LOGINFO)
 
-        # Check if camera exists in our discovered cameras
-        if camera_name not in self.cameras:
-            xbmc.log('[Frigate] Camera {0} not found in discovered cameras, skipping'.format(
-                camera_name), xbmc.LOGWARNING)
+        # No server-side discovery: MQTT camera names are matched to local RTSP mappings.
+        if camera_name not in self.camera_streams:
+            xbmc.log('[Frigate] No RTSP mapping for camera: {0}'.format(camera_name), xbmc.LOGWARNING)
+            xbmcgui.Dialog().notification('Frigate', '{0} detected on {1}'.format(object_type.title(), camera_name), xbmcgui.NOTIFICATION_INFO, 5000)
             return
 
-        camera_info = self.cameras[camera_name]
-
-        # Check if camera is enabled
-        if not camera_info.get('enabled', True):
-            xbmc.log('[Frigate] Camera {0} is disabled, skipping'.format(camera_name), xbmc.LOGDEBUG)
-            return
-
-        # Trigger camera display
         self.display_camera(camera_name)
 
     def display_camera(self, camera_name):
@@ -163,14 +139,8 @@ class FrigateService:
         # Load settings
         settings = self.load_settings()
 
-        # Initialize Frigate client and discover cameras
-        frigate_initialized = False
-        try:
-            self.initialize_frigate_client(settings)
-            frigate_initialized = True
-        except Exception as e:
-            xbmc.log('[Frigate] WARNING: Failed to initialize Frigate client: {0}'.format(str(e)), xbmc.LOGWARNING)
-            xbmc.log('[Frigate] Video plugin will not be available until Frigate is configured', xbmc.LOGWARNING)
+        self.camera_streams = get_camera_streams(self.addon)
+        xbmc.log('[Frigate] Loaded {0} local RTSP camera mappings'.format(len(self.camera_streams)), xbmc.LOGINFO)
 
         # Initialize and start MQTT listener (optional)
         mqtt_initialized = False
@@ -216,15 +186,11 @@ class FrigateService:
                 # Check what changed
                 mqtt_connection_changed = self._mqtt_connection_changed(self.last_settings, current_settings)
                 filter_settings_changed = self._filter_settings_changed(self.last_settings, current_settings)
-                frigate_settings_changed = self._frigate_settings_changed(self.last_settings, current_settings)
+                rtsp_settings_changed = self._rtsp_settings_changed(self.last_settings, current_settings)
 
-                # Reinitialize Frigate client if URL changed
-                if frigate_settings_changed:
-                    xbmc.log('[Frigate] Frigate settings changed, reinitializing client...', xbmc.LOGINFO)
-                    try:
-                        self.initialize_frigate_client(current_settings)
-                    except Exception as e:
-                        xbmc.log('[Frigate] Failed to reinitialize Frigate client: {}'.format(str(e)), xbmc.LOGWARNING)
+                if rtsp_settings_changed:
+                    self.camera_streams = get_camera_streams(self.addon)
+                    xbmc.log('[Frigate] Reloaded local RTSP camera mappings', xbmc.LOGINFO)
 
                 # Handle MQTT changes
                 if mqtt_connection_changed:
@@ -263,29 +229,9 @@ class FrigateService:
         self.stop()
 
     def _settings_changed(self, old_settings, new_settings):
-        """Check if any relevant settings have changed"""
-        # Check MQTT settings
-        mqtt_keys = ['mqtt_host', 'mqtt_port', 'mqtt_username', 'mqtt_password', 'mqtt_topic_prefix']
-        for key in mqtt_keys:
-            if old_settings.get(key) != new_settings.get(key):
-                xbmc.log('[Frigate] Setting changed: {}'.format(key), xbmc.LOGDEBUG)
-                return True
-
-        # Check filter settings
-        filter_keys = ['trigger_objects', 'min_confidence', 'trigger_on_new_only', 'trigger_cameras']
-        for key in filter_keys:
-            if old_settings.get(key) != new_settings.get(key):
-                xbmc.log('[Frigate] Setting changed: {}'.format(key), xbmc.LOGDEBUG)
-                return True
-
-        # Check Frigate settings
-        frigate_keys = ['frigate_url', 'frigate_username', 'frigate_password']
-        for key in frigate_keys:
-            if old_settings.get(key) != new_settings.get(key):
-                xbmc.log('[Frigate] Setting changed: {}'.format(key), xbmc.LOGDEBUG)
-                return True
-
-        return False
+        return (self._mqtt_connection_changed(old_settings, new_settings) or
+                self._filter_settings_changed(old_settings, new_settings) or
+                self._rtsp_settings_changed(old_settings, new_settings))
 
     def _mqtt_connection_changed(self, old_settings, new_settings):
         """Check if MQTT connection settings have changed"""
@@ -303,13 +249,9 @@ class FrigateService:
                 return True
         return False
 
-    def _frigate_settings_changed(self, old_settings, new_settings):
-        """Check if Frigate settings have changed"""
-        frigate_keys = ['frigate_url', 'frigate_username', 'frigate_password']
-        for key in frigate_keys:
-            if old_settings.get(key) != new_settings.get(key):
-                return True
-        return False
+    def _rtsp_settings_changed(self, old_settings, new_settings):
+        keys = ['rtsp_host', 'rtsp_port', 'rtsp_username', 'rtsp_password', 'camera_streams']
+        return any(old_settings.get(key) != new_settings.get(key) for key in keys)
 
     def stop(self):
         """Stop the Frigate service"""
